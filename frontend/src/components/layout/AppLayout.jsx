@@ -1,11 +1,10 @@
-import { useEffect, useState, Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, matchPath } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import ImpersonationBanner from '../common/ImpersonationBanner';
 import Footer from '../common/Footer';
-
 
 const PAGE_TITLES = [
   { path: '/dashboard', title: 'Dashboard' },
@@ -28,6 +27,12 @@ function resolveTitle(pathname) {
   return match?.title || '';
 }
 
+const PageSpinner = () => (
+  <div className="flex justify-center py-24">
+    <div className="h-7 w-7 border-[3px] border-black/10 border-t-brand rounded-full animate-spin" />
+  </div>
+);
+
 export default function AppLayout() {
   const location = useLocation();
   const title = resolveTitle(location.pathname);
@@ -41,7 +46,6 @@ export default function AppLayout() {
       <ImpersonationBanner />
 
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
-        {/* Mobile drawer backdrop */}
         {menuOpen && (
           <div
             className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden"
@@ -73,7 +77,9 @@ export default function AppLayout() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ type: 'spring', stiffness: 260, damping: 26 }}
             >
-              <Outlet />
+              <Suspense fallback={<PageSpinner />}>
+                <Outlet />
+              </Suspense>
             </motion.div>
 
             <Footer />
