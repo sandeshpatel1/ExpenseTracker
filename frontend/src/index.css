@@ -61,6 +61,22 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Date pickers: never wider than their cell, same height as other inputs */
+input[type='date'] {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Background blobs are heavy on phones: hide them below desktop width */
+@media (max-width: 1023px) {
+  .aurora-blob {
+    display: none;
+  }
+}
+
 /* Sidebar: solid when it is a mobile drawer, frosted glass on desktop */
 .sidebar-surface {
   background: #ffffff;

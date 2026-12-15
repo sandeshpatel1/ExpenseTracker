@@ -5,7 +5,7 @@ import { forwardRef } from 'react';
  * Pass `error` (string) from react-hook-form's formState.errors.
  */
 const Input = forwardRef(({ label, error, type = 'text', className = '', ...props }, ref) => (
-  <label className="block">
+  <label className="block min-w-0">
     {label && (
       <span className="block text-[13px] font-medium text-ink-secondary dark:text-zinc-400 mb-1.5">
         {label}
@@ -14,7 +14,7 @@ const Input = forwardRef(({ label, error, type = 'text', className = '', ...prop
     <input
       ref={ref}
       type={type}
-      className={`w-full px-3.5 py-2.5 rounded-xl border text-[14px] bg-white dark:bg-zinc-900 text-ink dark:text-zinc-100 outline-none transition-colors
+      className={`block w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl border text-[14px] bg-white dark:bg-zinc-900 text-ink dark:text-zinc-100 outline-none transition-colors
         ${
           error
             ? 'border-red-400 focus:border-red-500'

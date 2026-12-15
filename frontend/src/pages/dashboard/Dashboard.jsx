@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { IndianRupee, Receipt, TrendingDown, TrendingUp, CheckCircle2, Circle } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import StatCard from '../../components/ui/StatCard';
 import Card from '../../components/ui/Card';
@@ -12,21 +11,75 @@ import { useAuth } from '../../context/AuthContext';
 import { getEntryStatsApi } from '../../api/entries';
 import { inr } from '../../utils/format';
 
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
-const item = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 22 } } };
+const DashboardChart = lazy(() => import('./DashboardChart'));
+
+const container = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
+const item = { hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 26 } } };
+
+const cacheKey = (id) => `ct_dash_${id}`;
+const readCache = (id) => {
+  try {
+    return JSON.parse(sessionStorage.getItem(cacheKey(id)) || 'null');
+  } catch {
+    return null;
+  }
+};
+const writeCache = (id, data) => {
+  try {
+    sessionStorage.setItem(cacheKey(id), JSON.stringify(data));
+  } catch {
+    /* storage full or blocked: ignore */
+  }
+};
+
+const Skeleton = ({ className = '' }) => (
+  <div className={`rounded-xl2 bg-white dark:bg-zinc-900 border border-black/[0.06] dark:border-white/[0.08] animate-pulse ${className}`} />
+);
 
 export default function Dashboard() {
   const { effectiveCompany } = useAuth();
-  const [s, setS] = useState(null);
+  const cid = effectiveCompany?.id || effectiveCompany?._id || 'self';
+  const [s, setS] = useState(() => readCache(cid));
 
   useEffect(() => {
-    const load = () => getEntryStatsApi().then((r) => setS(r.data)).catch((e) => toast.error(e.response?.data?.message || 'Could not load dashboard'));
+    let alive = true;
+    setS(readCache(cid)); // show the last known numbers instantly
+    const load = () => {
+      if (document.hidden) return;
+      getEntryStatsApi()
+        .then((r) => {
+          if (!alive) return;
+          setS(r.data);
+          writeCache(cid, r.data);
+        })
+        .catch((e) => toast.error(e.response?.data?.message || 'Could not load dashboard', { id: 'dash-err' }));
+    };
     load();
-    const t = setInterval(load, 30000); // quietly refresh so the owner sees the day build up live
-    return () => clearInterval(t);
-  }, [effectiveCompany?.id]);
+    const t = setInterval(load, 30000);
+    const onVisible = () => !document.hidden && load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [cid]);
 
-  if (!s) return <DashboardLayout title="Dashboard"><div className="h-28 rounded-xl2 bg-white dark:bg-zinc-900 animate-pulse" /></DashboardLayout>;
+  if (!s) {
+    return (
+      <DashboardLayout title="Dashboard">
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <Skeleton className="h-72 lg:col-span-3" />
+            <Skeleton className="h-72 lg:col-span-2" />
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   const top = Math.max(1, ...s.today.users.map((u) => u.total));
   const chart = s.series.map((d) => ({ date: d._id.slice(5), total: d.total, expense: d.expense }));
@@ -44,32 +97,19 @@ export default function Dashboard() {
         <Checklist s={s} />
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <motion.div variants={item} className="lg:col-span-3">
-            <Card className="p-5">
+          <motion.div variants={item} className="lg:col-span-3 min-w-0">
+            <Card className="p-4 sm:p-5">
               <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 mb-4">Collected vs expenses, last 14 days</p>
-              <div className="h-64">
-                <ResponsiveContainer>
-                  <AreaChart data={chart}>
-                    <defs>
-                      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="var(--brand-color)" stopOpacity={0.35} />
-                        <stop offset="1" stopColor="var(--brand-color)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.15)" vertical={false} />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} width={48} />
-                    <Tooltip formatter={(v) => inr(v)} contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 8px 24px rgba(0,0,0,.12)' }} />
-                    <Area type="monotone" dataKey="total" name="Collected" stroke="var(--brand-color)" strokeWidth={3} fill="url(#g)" />
-                    <Area type="monotone" dataKey="expense" name="Expenses" stroke="#FF453A" strokeWidth={2} fill="none" />
-                  </AreaChart>
-                </ResponsiveContainer>
+              <div className="h-56 sm:h-64">
+                <Suspense fallback={<div className="h-full rounded-xl bg-black/[0.03] dark:bg-white/[0.04] animate-pulse" />}>
+                  <DashboardChart data={chart} />
+                </Suspense>
               </div>
             </Card>
           </motion.div>
 
-          <motion.div variants={item} className="lg:col-span-2">
-            <Card className="p-5 h-full">
+          <motion.div variants={item} className="lg:col-span-2 min-w-0">
+            <Card className="p-4 sm:p-5 h-full">
               <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 mb-4">Today by team member</p>
               {s.today.users.length === 0 ? (
                 <EmptyState icon={Receipt} title="No charges yet today" description="Entries will show up here as your team records them." />
@@ -82,11 +122,11 @@ export default function Dashboard() {
                         <span className="font-semibold tabular-nums text-ink dark:text-zinc-100">{inr(u.total)}</span>
                       </div>
                       <div className="h-2 rounded-full bg-black/[0.05] dark:bg-white/[0.08] mt-1.5 overflow-hidden">
-                        <motion.div className="h-full rounded-full bg-brand" initial={{ width: 0 }} animate={{ width: `${(u.total / top) * 100}%` }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} />
+                        <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(u.total / top) * 100}%` }} />
                       </div>
                     </div>
                   ))}
-                  <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex gap-4 text-[12px] text-ink-secondary dark:text-zinc-400">
+                  <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-secondary dark:text-zinc-400">
                     {s.today.modes.map((m) => <span key={m._id} className="capitalize">{m._id}: <b>{inr(m.total)}</b></span>)}
                   </div>
                 </div>
@@ -109,7 +149,7 @@ function Checklist({ s }) {
   if (steps.every((x) => x.done)) return null;
   return (
     <motion.div variants={item}>
-      <Card className="p-5">
+      <Card className="p-4 sm:p-5">
         <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 mb-3">Getting started · {steps.filter((x) => x.done).length}/{steps.length}</p>
         <div className="flex flex-wrap gap-3">
           {steps.map((x) => (

@@ -9,6 +9,7 @@ import Select from '../../components/ui/Select';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
+import ConfirmModal from '../../components/ui/ConfirmModal';
 import { useAuth } from '../../context/AuthContext';
 import { createExpenseApi, getExpensesApi, deleteExpenseApi } from '../../api/expenses';
 import { inr, fmtDateTime, todayStr } from '../../utils/format';
@@ -25,6 +26,9 @@ export default function Expenses() {
   const [total, setTotal] = useState(0);
   const [saving, setSaving] = useState(false);
   const [clientId, setClientId] = useState(newId());
+
+  const [deleting, setDeleting] = useState(null);
+const [delBusy, setDelBusy] = useState(false);
 
   const load = () => getExpensesApi(range).then((r) => { setRows(r.data); setTotal(r.total); }).catch(() => toast.error('Could not load expenses'));
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [range, effectiveCompany?.id]);
@@ -45,15 +49,17 @@ export default function Expenses() {
     }
   };
 
-  const remove = async (r) => {
-    const reason = window.prompt(`Delete ${inr(r.amount)} ${r.category}? Reason (optional):`);
-    if (reason === null) return;
+  const confirmRemove = async (reason) => {
+    setDelBusy(true);
     try {
-      await deleteExpenseApi(r._id, reason);
+      await deleteExpenseApi(deleting._id, reason);
       toast.success('Expense removed (kept in Recycle Bin)');
+      setDeleting(null);
       load();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not delete');
+    } finally {
+      setDelBusy(false);
     }
   };
 
@@ -90,7 +96,7 @@ export default function Expenses() {
               <p className="text-[12px] text-ink-tertiary dark:text-zinc-500">Total spent</p>
               <p className="text-[24px] font-semibold text-ink dark:text-zinc-50 tabular-nums">{inr(total)}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
               <Input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
               <Input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
             </div>
@@ -109,7 +115,7 @@ export default function Expenses() {
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge status="pending">{r.mode}</Badge>
                       <span className="text-[15px] font-semibold tabular-nums text-ink dark:text-zinc-50">{inr(r.amount)}</span>
-                      <Button variant="ghost" size="sm" onClick={() => remove(r)}><Trash2 size={15} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => setDeleting(r)}><Trash2 size={15} /></Button>
                     </div>
                   </motion.li>
                 ))}
@@ -118,6 +124,16 @@ export default function Expenses() {
           )}
         </Card>
       </div>
+      <ConfirmModal
+  open={!!deleting}
+  onClose={() => setDeleting(null)}
+  onConfirm={confirmRemove}
+  loading={delBusy}
+  title="Delete expense?"
+  confirmLabel="Delete"
+  reasonLabel="Reason (optional)"
+  message={deleting ? `${inr(deleting.amount)} · ${deleting.category} will be moved to the Recycle Bin.` : ''}
+/>
     </DashboardLayout>
   );
 }

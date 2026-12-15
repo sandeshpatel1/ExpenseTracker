@@ -77,20 +77,22 @@ export default function Entries() {
 
   return (
     <DashboardLayout title="Entries">
-      <Card className="p-5 mb-4">
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <Input label="From" type="date" value={f.from} onChange={set('from')} />
-          <Input label="To" type="date" value={f.to} onChange={set('to')} />
-          <Select label="Team member" value={f.user} onChange={set('user')}>
-            <option value="">Everyone</option>
-            {staff.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
-          </Select>
-          <Select label="Paid by" value={f.mode} onChange={set('mode')}>
-            <option value="">All</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option>
-          </Select>
-          <Input label="Search" placeholder="note, customer…" value={f.text} onChange={set('text')} />
-        </div>
-      </Card>
+  <Card className="p-4 sm:p-5 mb-4">
+  <div className="grid grid-cols-2 gap-3">
+    <Input label="From" type="date" value={f.from} max={f.to || undefined} onChange={set('from')} />
+    <Input label="To" type="date" value={f.to} min={f.from || undefined} onChange={set('to')} />
+  </div>
+  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+    <Select label="Team member" value={f.user} onChange={set('user')}>
+      <option value="">Everyone</option>
+      {staff.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
+    </Select>
+    <Select label="Paid by" value={f.mode} onChange={set('mode')}>
+      <option value="">All</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option>
+    </Select>
+    <Input label="Search" placeholder="note, customer…" value={f.text} onChange={set('text')} />
+  </div>
+</Card>
 
       <div className="flex items-center justify-between mb-3 px-1">
         <p className="text-[14px] text-ink-secondary dark:text-zinc-400"><b className="text-ink dark:text-zinc-100 text-[18px]">{inr(total)}</b> across {rows.length} charges</p>

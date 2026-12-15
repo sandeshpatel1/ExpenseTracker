@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { Outlet, useLocation, matchPath } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import ImpersonationBanner from '../common/ImpersonationBanner';
 import Footer from '../common/Footer';
+
 
 const PAGE_TITLES = [
   { path: '/dashboard', title: 'Dashboard' },

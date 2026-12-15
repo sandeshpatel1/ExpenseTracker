@@ -1,23 +1,24 @@
+import { lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
 import DeactivatedCenterModal from './components/common/DeactivatedCenterModal';
 import { useAuth } from './context/AuthContext';
-
 import Login from './pages/auth/Login';
-import Dashboard from './pages/dashboard/Dashboard';
-import SuperAdminDashboard from './pages/dashboard/Superadmindashboard';
-import Charges from './pages/charges/Charges';
-import Entries from './pages/charges/Entries';
-import CompanyMaster from './pages/company/CompanyMaster';
-import GlobalUsers from './pages/users/Globalusers';
-import UserManagement from './pages/users/UserManagement';
-import Expenses from './pages/expenses/Expenses';
-import Trash from './pages/superadmin/Trash';
-import Settings from './pages/settings/Settings';
-import Profile from './pages/profile/Profile';
-import Support from './pages/support/Support';
-import ImpersonationLogs from './pages/superadmin/ImpersonationLogs';
+
+const Dashboard = lazy(() => import('./pages/dashboard/Dashboard'));
+const SuperAdminDashboard = lazy(() => import('./pages/dashboard/Superadmindashboard'));
+const Charges = lazy(() => import('./pages/charges/Charges'));
+const Entries = lazy(() => import('./pages/charges/Entries'));
+const CompanyMaster = lazy(() => import('./pages/company/CompanyMaster'));
+const GlobalUsers = lazy(() => import('./pages/users/Globalusers'));
+const UserManagement = lazy(() => import('./pages/users/UserManagement'));
+const Expenses = lazy(() => import('./pages/expenses/Expenses'));
+const Trash = lazy(() => import('./pages/superadmin/Trash'));
+const Settings = lazy(() => import('./pages/settings/Settings'));
+const Profile = lazy(() => import('./pages/profile/Profile'));
+const Support = lazy(() => import('./pages/support/Support'));
+const ImpersonationLogs = lazy(() => import('./pages/superadmin/ImpersonationLogs'));
 
 const ADMIN = ['owner', 'superadmin'];
 

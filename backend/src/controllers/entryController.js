@@ -60,39 +60,69 @@ const getEntries = asyncHandler(async (req, res) => {
   res.json({ success: true, count: data.length, total, data });
 });
 
-/** Income, expenses and net profit.  @route GET /api/entries/stats  @access owner */
+/** Income, expenses and net profit.  @route GET /api/entries/stats  @access owner
+ *  2 aggregations (each one index scan, split with $facet) + 3 cheap lookups,
+ *  instead of 10 queries, two of which scanned every row ever recorded. */
 const getStats = asyncHandler(async (req, res) => {
   const company = oid(req.user.company);
   const start = dayStart(todayYmd());
   const monthStart = dayStart(`${todayYmd().slice(0, 8)}01`);
   const since = new Date(start.getTime() - 13 * 864e5);
-  const base = { company, voided: false };
-  const ebase = { company, isDeleted: { $ne: true } };
+  const from = monthStart < since ? monthStart : since; // one scan covers the month AND the last 14 days
+
   const sum = { total: { $sum: '$amount' }, count: { $sum: 1 } };
+  const today = { $match: { createdAt: { $gte: start } } };
+  const month = { $match: { createdAt: { $gte: monthStart } } };
+  const last14 = { $match: { createdAt: { $gte: since } } };
   const byDay = { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: TZ } }, ...sum } };
-  const [users, modes, month, all, series, eToday, eMonth, eAll, eSeries, staffCount] = await Promise.all([
-    Entry.aggregate([{ $match: { ...base, createdAt: { $gte: start } } }, { $group: { _id: '$user', name: { $last: '$userName' }, ...sum } }, { $sort: { total: -1 } }]),
-    Entry.aggregate([{ $match: { ...base, createdAt: { $gte: start } } }, { $group: { _id: '$mode', ...sum } }]),
-    Entry.aggregate([{ $match: { ...base, createdAt: { $gte: monthStart } } }, { $group: { _id: null, ...sum } }]),
-    Entry.aggregate([{ $match: base }, { $group: { _id: null, ...sum } }]),
-    Entry.aggregate([{ $match: { ...base, createdAt: { $gte: since } } }, byDay, { $sort: { _id: 1 } }]),
-    Expense.aggregate([{ $match: { ...ebase, createdAt: { $gte: start } } }, { $group: { _id: null, ...sum } }]),
-    Expense.aggregate([{ $match: { ...ebase, createdAt: { $gte: monthStart } } }, { $group: { _id: null, ...sum } }]),
-    Expense.aggregate([{ $match: ebase }, { $group: { _id: null, ...sum } }]),
-    Expense.aggregate([{ $match: { ...ebase, createdAt: { $gte: since } } }, byDay]),
+
+  const [[e = {}], [x = {}], anyEntry, anyExpense, staffCount] = await Promise.all([
+    Entry.aggregate([
+      { $match: { company, voided: false, createdAt: { $gte: from } } },
+      {
+        $facet: {
+          users: [today, { $group: { _id: '$user', name: { $last: '$userName' }, ...sum } }, { $sort: { total: -1 } }],
+          modes: [today, { $group: { _id: '$mode', ...sum } }],
+          month: [month, { $group: { _id: null, ...sum } }],
+          series: [last14, byDay],
+        },
+      },
+    ]),
+    Expense.aggregate([
+      { $match: { company, isDeleted: { $ne: true }, createdAt: { $gte: from } } },
+      {
+        $facet: {
+          today: [today, { $group: { _id: null, ...sum } }],
+          month: [month, { $group: { _id: null, ...sum } }],
+          series: [last14, byDay],
+        },
+      },
+    ]),
+    Entry.exists({ company, voided: false }),
+    Expense.exists({ company, isDeleted: { $ne: true } }),
     User.countDocuments({ company, role: 'staff', isDeleted: { $ne: true } }),
   ]);
-  const t = (r) => r[0] || { total: 0, count: 0 };
+
+  const t = (r) => (r && r[0]) || { total: 0, count: 0 };
+  const users = e.users || [];
   const days = {};
-  series.forEach((d) => (days[d._id] = { _id: d._id, total: d.total, expense: 0 }));
-  eSeries.forEach((d) => ((days[d._id] = days[d._id] || { _id: d._id, total: 0, expense: 0 }).expense = d.total));
+  (e.series || []).forEach((d) => (days[d._id] = { _id: d._id, total: d.total, expense: 0 }));
+  (x.series || []).forEach((d) => ((days[d._id] = days[d._id] || { _id: d._id, total: 0, expense: 0 }).expense = d.total));
+
   res.json({
     success: true,
     data: {
-      today: { total: users.reduce((a, u) => a + u.total, 0), count: users.reduce((a, u) => a + u.count, 0), users, modes, expense: t(eToday) },
-      month: { ...t(month), expense: t(eMonth) },
-      all: { ...t(all), expense: t(eAll) },
-      series: Object.values(days).sort((x, y) => (x._id < y._id ? -1 : 1)),
+      today: {
+        total: users.reduce((a, u) => a + u.total, 0),
+        count: users.reduce((a, u) => a + u.count, 0),
+        users,
+        modes: e.modes || [],
+        expense: t(x.today),
+      },
+      month: { ...t(e.month), expense: t(x.month) },
+      // The dashboard only uses these to decide whether to show the "getting started" checklist.
+      all: { count: anyEntry ? 1 : 0, total: 0, expense: { count: anyExpense ? 1 : 0, total: 0 } },
+      series: Object.values(days).sort((a, b) => (a._id < b._id ? -1 : 1)),
       staffCount,
     },
   });

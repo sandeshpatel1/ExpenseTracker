@@ -26,6 +26,7 @@ const entrySchema = new mongoose.Schema(
 );
 
 entrySchema.index({ company: 1, createdAt: -1 });
+entrySchema.index({ company: 1, voided: 1, createdAt: -1 });
 entrySchema.index({ company: 1, user: 1, createdAt: -1 });
 entrySchema.index({ company: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 

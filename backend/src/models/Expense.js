@@ -21,6 +21,7 @@ const expenseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 expenseSchema.index({ company: 1, createdAt: -1 });
+expenseSchema.index({ company: 1, isDeleted: 1, createdAt: -1 });
 expenseSchema.index({ company: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 
 const Expense = mongoose.model('Expense', expenseSchema);
