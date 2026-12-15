@@ -1,0 +1,50 @@
+import axios from 'axios';
+import { notifyDeactivatedCenter } from '../utils/deactivatedCenterBus';
+
+const axiosClient = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+});
+
+axiosClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem('ct_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+
+  // If a superadmin/owner is currently "managing" a center, scope every
+  // request to that center automatically - UNLESS the caller already passed
+  // an explicit `company` param (e.g. the owner's "All Branches" rollup
+  // page, which needs to query several branches in one screen regardless
+  // of which one is currently active in the sidebar).
+  const managingCompanyId = sessionStorage.getItem('ct_managing_company_id');
+  if (managingCompanyId && !config.params?.company) {
+    config.params = { ...(config.params || {}), company: managingCompanyId };
+  }
+
+  return config;
+});
+
+axiosClient.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem('ct_token');
+      localStorage.removeItem('ct_user');
+      if (!window.location.pathname.includes('/login')) {
+        window.location.href = '/login';
+      }
+    }
+
+    // A center/branch was deactivated - possibly mid-session, by superadmin,
+    // while this login was already inside it. Surface a blocking "contact
+    // admin" popup instead of a toast that's easy to miss. The calling
+    // page's own .catch still runs normally afterwards (any extra toast it
+    // shows is harmless alongside this).
+    const message = err.response?.data?.message;
+    if (err.response?.status === 403 && /deactivated/i.test(message || '')) {
+      notifyDeactivatedCenter(message);
+    }
+
+    return Promise.reject(err);
+  }
+);
+
+export default axiosClient;
