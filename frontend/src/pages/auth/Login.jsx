@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import Footer from '../../components/common/Footer';
 
 // One place that decides where each role lands after sign-in.
 const landingPathForRole = (role) =>
@@ -94,6 +95,7 @@ export default function Login() {
             Sign In
           </Button>
         </form>
+    
       </motion.div>
     </div>
   );

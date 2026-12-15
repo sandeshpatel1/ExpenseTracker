@@ -16,6 +16,7 @@ import Expenses from './pages/expenses/Expenses';
 import Trash from './pages/superadmin/Trash';
 import Settings from './pages/settings/Settings';
 import Profile from './pages/profile/Profile';
+import Support from './pages/support/Support';
 import ImpersonationLogs from './pages/superadmin/ImpersonationLogs';
 
 const ADMIN = ['owner', 'superadmin'];
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/users" element={<Tenant roles={ADMIN}><UserManagement /></Tenant>} />
           <Route path="/settings" element={<Tenant roles={ADMIN}><Settings /></Tenant>} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+          <Route path="/support" element={<ProtectedRoute><Support /></ProtectedRoute>} />
 
           {/* --- Superadmin (platform-wide) --- */}
           <Route path="/company-master" element={<ProtectedRoute roles={['superadmin']}><CompanyMaster /></ProtectedRoute>} />

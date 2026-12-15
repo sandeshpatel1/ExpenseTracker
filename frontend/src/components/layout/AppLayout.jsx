@@ -1,23 +1,11 @@
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, matchPath } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import ImpersonationBanner from '../common/ImpersonationBanner';
+import Footer from '../common/Footer';
 
-/**
- * Persistent shell for every "dashboard" page - Sidebar, Topbar, and the
- * impersonation banner all live HERE, one level above the router's
- * <Outlet/>, instead of each page mounting its own copy via
- * DashboardLayout. That's what used to cause the branch switcher (and
- * everything else in the sidebar) to flicker on every navigation: each
- * page swap unmounted and remounted the whole chrome from scratch. Now
- * only the page content inside <Outlet/> changes; this shell stays put.
- *
- * Per-page titles come from matching the current path against the map
- * below - NOT route `handle`/useMatches, which only work with a data
- * router (createBrowserRouter). This app uses <BrowserRouter>/<Routes>,
- * so matchPath is the compatible equivalent.
- */
 const PAGE_TITLES = [
   { path: '/dashboard', title: 'Dashboard' },
   { path: '/charges', title: 'Record Charge' },
@@ -27,6 +15,7 @@ const PAGE_TITLES = [
   { path: '/users', title: 'Team' },
   { path: '/settings', title: 'Center Settings' },
   { path: '/profile', title: 'My Profile' },
+  { path: '/support', title: 'Help & Support' },
   { path: '/company-master', title: 'Company Master' },
   { path: '/superadmin/dashboard', title: 'Platform Overview' },
   { path: '/superadmin/users', title: 'All Users' },
@@ -41,19 +30,29 @@ function resolveTitle(pathname) {
 export default function AppLayout() {
   const location = useLocation();
   const title = resolveTitle(location.pathname);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close the mobile drawer whenever the page changes.
+  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
   return (
-    <div className="h-screen flex flex-col bg-surface-subtle dark:bg-zinc-950 transition-colors duration-300 overflow-hidden">
+    <div className="h-screen h-dvh flex flex-col bg-surface-subtle dark:bg-zinc-950 transition-colors duration-300 overflow-hidden">
       <ImpersonationBanner />
 
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
-        <Sidebar />
+        {/* Mobile drawer backdrop */}
+        {menuOpen && (
+          <div
+            className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden"
+            onClick={() => setMenuOpen(false)}
+          />
+        )}
+        <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
 
         <div className="relative flex-1 min-w-0 flex flex-col min-h-0">
-          <Topbar title={title} />
+          <Topbar title={title} onMenu={() => setMenuOpen(true)} />
 
-          <div className="relative flex-1 overflow-y-auto">
-            {/* Apple-style soft aurora accents behind the glass panels */}
+          <div className="relative flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
               <div className="aurora-blob absolute -top-32 -left-20 h-96 w-96 rounded-full bg-brand/20 dark:bg-brand/10 blur-3xl" />
               <div
@@ -66,9 +65,17 @@ export default function AppLayout() {
               />
             </div>
 
-            <motion.div key={location.pathname} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}>
+            <motion.div
+              key={location.pathname}
+              className="flex-1 min-w-0"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+            >
               <Outlet />
             </motion.div>
+
+            <Footer />
           </div>
         </div>
       </div>
