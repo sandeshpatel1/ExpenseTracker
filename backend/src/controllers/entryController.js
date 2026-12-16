@@ -10,6 +10,9 @@ const todayYmd = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
 const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Who a record is credited to: the center's admin when a superadmin is managing, otherwise the user.
+const actorOf = (req) => req.actor || { _id: req.user._id, name: req.user.name };
+
 /** @route POST /api/entries  @access owner, staff (never superadmin) */
 const createEntry = asyncHandler(async (req, res) => {
   if (req.user.role === 'superadmin') {
@@ -61,8 +64,7 @@ const getEntries = asyncHandler(async (req, res) => {
 });
 
 /** Income, expenses and net profit.  @route GET /api/entries/stats  @access owner
- *  2 aggregations (each one index scan, split with $facet) + 3 cheap lookups,
- *  instead of 10 queries, two of which scanned every row ever recorded. */
+ *  2 aggregations (each one index scan, split with $facet) + 3 cheap lookups. */
 const getStats = asyncHandler(async (req, res) => {
   const company = oid(req.user.company);
   const start = dayStart(todayYmd());
@@ -128,7 +130,9 @@ const getStats = asyncHandler(async (req, res) => {
   });
 });
 
-/** Superadmin correction: every edit keeps the previous values in editLog.  @route PUT /api/entries/:id */
+/** Superadmin correction: every edit keeps the previous values in editLog.
+ *  (editLog is only ever shown to the superadmin, so it names the real person.)
+ *  @route PUT /api/entries/:id */
 const editEntry = asyncHandler(async (req, res) => {
   const entry = await Entry.findOne({ _id: req.params.id, company: req.user.company });
   if (!entry) {
@@ -165,7 +169,7 @@ const voidEntry = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error('Entry not found');
   }
-  Object.assign(entry, { voided: true, voidReason: reason, voidedBy: req.user._id, voidedAt: new Date() });
+  Object.assign(entry, { voided: true, voidReason: reason, voidedBy: actorOf(req)._id, voidedAt: new Date() });
   await entry.save();
   res.json({ success: true, data: entry });
 });

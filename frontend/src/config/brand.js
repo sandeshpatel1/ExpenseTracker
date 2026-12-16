@@ -1,4 +1,5 @@
-export const APP_NAME = 'CyberTrack';
+export const APP_NAME = 'Spendo';
+export const APP_TAGLINE = 'Every rupee, accounted for';
 
 export const DEVELOPER = {
   name: 'Sandesh',

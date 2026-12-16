@@ -4,6 +4,9 @@ const Expense = require('../models/Expense');
 const dayStart = (ymd) => new Date(`${ymd}T00:00:00+05:30`);
 const todayYmd = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
+// Who the record is credited to: the center's admin when a superadmin is managing, otherwise the user.
+const actorOf = (req) => req.actor || { _id: req.user._id, name: req.user.name };
+
 /** @route POST /api/expenses  @access owner (superadmin while managing) */
 const createExpense = asyncHandler(async (req, res) => {
   const { category, amount, note, mode, clientId } = req.body;
@@ -16,7 +19,17 @@ const createExpense = asyncHandler(async (req, res) => {
     const dup = await Expense.findOne({ company: req.user.company, clientId });
     if (dup) return res.json({ success: true, data: dup, duplicate: true });
   }
-  const data = await Expense.create({ company: req.user.company, user: req.user._id, userName: req.user.name, category: Expense.CATEGORIES.includes(category) ? category : 'Other', amount: amt, note, mode, clientId });
+  const actor = actorOf(req);
+  const data = await Expense.create({
+    company: req.user.company,
+    user: actor._id,
+    userName: actor.name,
+    category: Expense.CATEGORIES.includes(category) ? category : 'Other',
+    amount: amt,
+    note,
+    mode,
+    clientId,
+  });
   res.status(201).json({ success: true, data });
 });
 
@@ -37,7 +50,7 @@ const deleteExpense = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error('Expense not found');
   }
-  Object.assign(e, { isDeleted: true, deletedAt: new Date(), deletedBy: req.user._id, deleteReason: String(req.body?.reason || '').slice(0, 200) });
+  Object.assign(e, { isDeleted: true, deletedAt: new Date(), deletedBy: actorOf(req)._id, deleteReason: String(req.body?.reason || '').slice(0, 200) });
   await e.save();
   res.json({ success: true });
 });

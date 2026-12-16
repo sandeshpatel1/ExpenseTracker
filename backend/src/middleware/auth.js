@@ -40,12 +40,7 @@ const protect = asyncHandler(async (req, res, next) => {
 
 /**
  * authorize(...roles): route-level RBAC guard.
- * Usage: router.post('/', protect, authorize('owner', 'manager'), createX)
- *
  * Superadmin ALWAYS passes this check, regardless of which roles are listed.
- * This is what gives the platform admin full owner/manager/trainer-level
- * access to every center's data once requireCompanyScope has resolved which
- * company they're acting on (see below).
  */
 const authorize = (...roles) => (req, res, next) => {
   if (req.user?.role === 'superadmin') return next();
@@ -57,20 +52,16 @@ const authorize = (...roles) => (req, res, next) => {
 };
 
 /**
- * requireCompanyScope: resolves which company a request should be scoped to.
- * - Normal staff (manager/trainer): always their own req.user.company.
- * - Superadmin: has no company of their own, so they MUST tell us which center
- *   they're managing via `?company=<id>` (the frontend sends this
- *   automatically once a superadmin picks "Manage" on a center).
- * - Owner: usually just their own req.user.company (home branch). BUT if
- *   they operate multiple locations, the frontend's BranchSwitcher can send
- *   `?company=<id>` for any branch OTHER than their home one - and this is
- *   only honored if that id is actually in the owner's own `branchAccess`
- *   list, so an owner can never scope themselves into a center they don't run.
+ * requireCompanyScope: resolves which company a request should be scoped to
+ * and sets two things for the rest of the request:
  *
- * In every case we stamp the resolved id onto req.user.company for the rest
- * of this request only, so every existing controller (which just reads
- * req.user.company) keeps working completely unmodified.
+ *  - req.user.company : the resolved company id (controllers filter by this)
+ *  - req.actor        : { _id, name } = who the RECORDS should be credited to.
+ *      * normal users          -> themselves
+ *      * superadmin managing a center -> that center's admin (owner), so the
+ *        superadmin's name never appears on expenses, voids, etc. The real
+ *        superadmin is still captured by auditLogger (req.user) and is only
+ *        visible in the superadmin Audit Log.
  */
 const requireCompanyScope = asyncHandler(async (req, res, next) => {
   const requestedCompanyId = req.query.company || req.headers['x-company-id'];
@@ -80,8 +71,27 @@ const requireCompanyScope = asyncHandler(async (req, res, next) => {
       res.status(400);
       throw new Error('Select a center to manage first (missing company scope)');
     }
-    // Superadmin intentionally exempt from the active check below —
+    // Superadmin intentionally exempt from the active check below -
     // they need access to a deactivated center in order to reactivate it.
+    const [company, owner] = await Promise.all([
+      Company.findById(requestedCompanyId).select('name'),
+      User.findOne({
+        company: requestedCompanyId,
+        role: 'owner',
+        isActive: true,
+        isDeleted: { $ne: true },
+      })
+        .sort('createdAt')
+        .select('name'),
+    ]);
+
+    req.impersonatedCompanyName = company?.name; // used by the audit log
+    // Credit records to the center's admin. If the center has no admin yet,
+    // use a neutral label (never the superadmin's own name).
+    req.actor = owner
+      ? { _id: owner._id, name: owner.name }
+      : { _id: req.user._id, name: company?.name ? `${company.name} Admin` : 'Admin' };
+
     req.user.company = requestedCompanyId;
     req.isSuperadminActingAs = true;
     return next();
@@ -110,9 +120,7 @@ const requireCompanyScope = asyncHandler(async (req, res, next) => {
     throw new Error('This action requires an account scoped to a company');
   }
 
-  // NEW: the check that was missing — covers the home company AND every
-  // linked branch, on every single request, regardless of what the JWT
-  // or session cached earlier.
+  // Checked on every request, covering the home company AND every linked branch.
   const company = await Company.findById(targetCompanyId).select('isActive name');
   if (!company || !company.isActive) {
     res.status(403);
@@ -122,6 +130,7 @@ const requireCompanyScope = asyncHandler(async (req, res, next) => {
   }
 
   req.user.company = targetCompanyId;
+  req.actor = { _id: req.user._id, name: req.user.name };
   next();
 });
 

@@ -1,7 +1,7 @@
-# CyberTrack - multi-company charge tracker
+# Spendo - multi-company charge & expense tracker
 
-One codebase, many cyber centers. Each center (a "Company") has its own staff, price list, branding and entries,
-isolated by a `company` field on every record. Structure, security and design follow the gym-management-saas repo.
+One codebase, many centers. Each center (a "Company") has its own staff, price list, branding and entries,
+isolated by a `company` field on every record.
 
 ```
 backend/   Express + MongoDB (Mongoose) - controllers / routes / models / middleware / utils
@@ -11,9 +11,14 @@ frontend/  React (Vite) + Tailwind + Framer Motion, Apple-style design with ligh
 ## Roles
 - **superadmin** (you): signs in with just a username. Company Master (onboard / edit / suspend / subscriptions), All Users,
   "Manage" any center, and an audit log of every write you make while managing one.
-- **admin** (`owner` in the database): dashboard, all entries with filters + CSV, team, center settings (prices, logo, colour).
-- Nothing is ever hard-deleted: users, companies, charges and expenses are soft-deleted and listed in the superadmin **Recycle Bin**, where they can be restored. Superadmin can also correct any charge; the original values are kept in its edit log.
+  While managing a center, records you create (expenses, voids) are saved under **that center's admin**, never under
+  your name. Only the superadmin Audit Log shows that it was you.
+- **admin** (`owner` in the database): dashboard (click any stat to open its page), all entries with filters + CSV, team
+  (including resetting staff passwords), center settings (prices, logo, colour).
 - **staff**: only "Record Charge" and their own entries for today. The API refuses them totals and other people's entries.
+  Staff **cannot change their own password**; their admin resets it from Team -> Password.
+- Nothing is ever hard-deleted: users, companies, charges and expenses are soft-deleted and listed in the superadmin
+  **Recycle Bin**, where they can be restored.
 
 Login is `username@companycode` (for example `ravi@sharma`). There is no public sign-up.
 

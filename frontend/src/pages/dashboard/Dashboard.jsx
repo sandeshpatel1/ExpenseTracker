@@ -1,6 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IndianRupee, Receipt, TrendingDown, TrendingUp, CheckCircle2, Circle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DashboardLayout from '../../components/layout/DashboardLayout';
@@ -9,7 +9,7 @@ import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import { useAuth } from '../../context/AuthContext';
 import { getEntryStatsApi } from '../../api/entries';
-import { inr } from '../../utils/format';
+import { inr, todayStr } from '../../utils/format';
 
 const DashboardChart = lazy(() => import('./DashboardChart'));
 
@@ -38,6 +38,7 @@ const Skeleton = ({ className = '' }) => (
 
 export default function Dashboard() {
   const { effectiveCompany } = useAuth();
+  const navigate = useNavigate();
   const cid = effectiveCompany?.id || effectiveCompany?._id || 'self';
   const [s, setS] = useState(() => readCache(cid));
 
@@ -84,14 +85,20 @@ export default function Dashboard() {
   const top = Math.max(1, ...s.today.users.map((u) => u.total));
   const chart = s.series.map((d) => ({ date: d._id.slice(5), total: d.total, expense: d.expense }));
 
+  // Each stat opens the page it comes from, pre-filtered to the same period.
+  const today = todayStr();
+  const monthStart = `${today.slice(0, 8)}01`;
+  const goEntries = (from, to, extra = '') => navigate(`/entries?from=${from}&to=${to}${extra}`);
+  const goExpenses = (from, to) => navigate(`/expenses?from=${from}&to=${to}`);
+
   return (
     <DashboardLayout title="Dashboard">
       <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <motion.div variants={item}><StatCard label="Collected today" value={inr(s.today.total)} sub={`${s.today.count} charges`} icon={IndianRupee} accent /></motion.div>
-          <motion.div variants={item}><StatCard label="Expenses today" value={inr(s.today.expense.total)} sub={`${s.today.expense.count} expenses`} icon={TrendingDown} /></motion.div>
-          <motion.div variants={item}><StatCard label="Net profit today" value={inr(s.today.total - s.today.expense.total)} sub="collected minus expenses" icon={TrendingUp} accent /></motion.div>
-          <motion.div variants={item}><StatCard label="Net this month" value={inr(s.month.total - s.month.expense.total)} sub={`${inr(s.month.total)} in · ${inr(s.month.expense.total)} out`} icon={Receipt} /></motion.div>
+          <motion.div variants={item}><StatCard label="Collected today" value={inr(s.today.total)} sub={`${s.today.count} charges`} icon={IndianRupee} accent onClick={() => goEntries(today, today)} /></motion.div>
+          <motion.div variants={item}><StatCard label="Expenses today" value={inr(s.today.expense.total)} sub={`${s.today.expense.count} expenses`} icon={TrendingDown} onClick={() => goExpenses(today, today)} /></motion.div>
+          <motion.div variants={item}><StatCard label="Net profit today" value={inr(s.today.total - s.today.expense.total)} sub="collected minus expenses" icon={TrendingUp} accent onClick={() => goEntries(today, today)} /></motion.div>
+          <motion.div variants={item}><StatCard label="Net this month" value={inr(s.month.total - s.month.expense.total)} sub={`${inr(s.month.total)} in · ${inr(s.month.expense.total)} out`} icon={Receipt} onClick={() => goEntries(monthStart, today)} /></motion.div>
         </div>
 
         <Checklist s={s} />
@@ -116,7 +123,13 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-4">
                   {s.today.users.map((u) => (
-                    <div key={u._id}>
+                    <button
+                      type="button"
+                      key={u._id}
+                      onClick={() => goEntries(today, today, `&user=${u._id}`)}
+                      className="press-feedback block w-full text-left"
+                      title={`View ${u.name}'s entries today`}
+                    >
                       <div className="flex justify-between text-[13px]">
                         <span className="text-ink dark:text-zinc-200 font-medium">{u.name} <span className="text-ink-tertiary dark:text-zinc-500">· {u.count}</span></span>
                         <span className="font-semibold tabular-nums text-ink dark:text-zinc-100">{inr(u.total)}</span>
@@ -124,10 +137,14 @@ export default function Dashboard() {
                       <div className="h-2 rounded-full bg-black/[0.05] dark:bg-white/[0.08] mt-1.5 overflow-hidden">
                         <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(u.total / top) * 100}%` }} />
                       </div>
-                    </div>
+                    </button>
                   ))}
                   <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-secondary dark:text-zinc-400">
-                    {s.today.modes.map((m) => <span key={m._id} className="capitalize">{m._id}: <b>{inr(m.total)}</b></span>)}
+                    {s.today.modes.map((m) => (
+                      <button type="button" key={m._id} onClick={() => navigate(`/entries?from=${today}&to=${today}&mode=${m._id}`)} className="capitalize hover:underline">
+                        {m._id}: <b>{inr(m.total)}</b>
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}

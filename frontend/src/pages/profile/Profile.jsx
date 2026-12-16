@@ -28,6 +28,7 @@ export default function Profile() {
   const { user, setUser } = useAuth();
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const isStaff = user?.role === 'staff';
 
   const profileForm = useForm({
     defaultValues: {
@@ -39,7 +40,6 @@ export default function Profile() {
   const passwordForm = useForm();
 
   const avatarPreview = profileForm.watch('avatarUrl');
-  const { setValue: setProfileValue } = profileForm;
 
   const onSaveProfile = async (values) => {
     setSavingProfile(true);
@@ -172,12 +172,12 @@ export default function Profile() {
                 })}
               />
               <ImagePicker
-                  label="Avatar"
-                  value={avatarPreview}
-                  onChange={(val) => profileForm.setValue('avatarUrl', val, { shouldDirty: true, shouldValidate: true })}
-                  shape="circle"
-                  size={80}
-                />
+                label="Avatar"
+                value={avatarPreview}
+                onChange={(val) => profileForm.setValue('avatarUrl', val, { shouldDirty: true, shouldValidate: true })}
+                shape="circle"
+                size={80}
+              />
               <Input label="Username" value={user?.username || ''} disabled />
               <Button type="submit" loading={savingProfile}>
                 Save Changes
@@ -185,43 +185,54 @@ export default function Profile() {
             </form>
           </Card>
 
-          <Card className="p-6">
-            <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 mb-4 flex items-center gap-2">
-              <KeyRound size={16} /> Change Password
-            </p>
-            <form onSubmit={passwordForm.handleSubmit(onChangePassword)} className="space-y-4">
-              <Input
-                label="Current Password"
-                type="password"
-                error={passwordForm.formState.errors.currentPassword?.message}
-                {...passwordForm.register('currentPassword', {
-                  required: 'Enter your current password',
-                })}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {isStaff ? (
+            <Card className="p-6">
+              <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 mb-2 flex items-center gap-2">
+                <KeyRound size={16} /> Password
+              </p>
+              <p className="text-[13px] text-ink-secondary dark:text-zinc-400">
+                Your password is managed by your center admin. If you forgot it or want a new one, ask your admin to reset it from the Team page.
+              </p>
+            </Card>
+          ) : (
+            <Card className="p-6">
+              <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 mb-4 flex items-center gap-2">
+                <KeyRound size={16} /> Change Password
+              </p>
+              <form onSubmit={passwordForm.handleSubmit(onChangePassword)} className="space-y-4">
                 <Input
-                  label="New Password"
+                  label="Current Password"
                   type="password"
-                  error={passwordForm.formState.errors.newPassword?.message}
-                  {...passwordForm.register('newPassword', {
-                    required: 'Enter a new password',
-                    minLength: { value: 6, message: 'Minimum 6 characters' },
+                  error={passwordForm.formState.errors.currentPassword?.message}
+                  {...passwordForm.register('currentPassword', {
+                    required: 'Enter your current password',
                   })}
                 />
-                <Input
-                  label="Confirm New Password"
-                  type="password"
-                  error={passwordForm.formState.errors.confirmPassword?.message}
-                  {...passwordForm.register('confirmPassword', {
-                    required: 'Confirm your new password',
-                  })}
-                />
-              </div>
-              <Button type="submit" variant="secondary" loading={savingPassword}>
-                Update Password
-              </Button>
-            </form>
-          </Card>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="New Password"
+                    type="password"
+                    error={passwordForm.formState.errors.newPassword?.message}
+                    {...passwordForm.register('newPassword', {
+                      required: 'Enter a new password',
+                      minLength: { value: 6, message: 'Minimum 6 characters' },
+                    })}
+                  />
+                  <Input
+                    label="Confirm New Password"
+                    type="password"
+                    error={passwordForm.formState.errors.confirmPassword?.message}
+                    {...passwordForm.register('confirmPassword', {
+                      required: 'Confirm your new password',
+                    })}
+                  />
+                </div>
+                <Button type="submit" variant="secondary" loading={savingPassword}>
+                  Update Password
+                </Button>
+              </form>
+            </Card>
+          )}
         </motion.div>
       </div>
     </DashboardLayout>

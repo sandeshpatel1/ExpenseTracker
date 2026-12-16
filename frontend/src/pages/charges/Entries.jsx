@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Download, ListChecks, Ban } from 'lucide-react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
@@ -18,8 +19,15 @@ import { inr, fmtDateTime, todayStr } from '../../utils/format';
 export default function Entries() {
   const { user, effectiveCompany } = useAuth();
   const isSuper = user?.role === 'superadmin';
+  const [sp] = useSearchParams(); // dashboard stats link here with ?from&to&user&mode
   const [editing, setEditing] = useState(null);
-  const [f, setF] = useState({ from: todayStr(), to: todayStr(), user: '', mode: '', text: '' });
+  const [f, setF] = useState({
+    from: sp.get('from') || todayStr(),
+    to: sp.get('to') || todayStr(),
+    user: sp.get('user') || '',
+    mode: sp.get('mode') || '',
+    text: '',
+  });
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [staff, setStaff] = useState([]);
@@ -77,22 +85,22 @@ export default function Entries() {
 
   return (
     <DashboardLayout title="Entries">
-  <Card className="p-4 sm:p-5 mb-4">
-  <div className="grid grid-cols-2 gap-3">
-    <Input label="From" type="date" value={f.from} max={f.to || undefined} onChange={set('from')} />
-    <Input label="To" type="date" value={f.to} min={f.from || undefined} onChange={set('to')} />
-  </div>
-  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
-    <Select label="Team member" value={f.user} onChange={set('user')}>
-      <option value="">Everyone</option>
-      {staff.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
-    </Select>
-    <Select label="Paid by" value={f.mode} onChange={set('mode')}>
-      <option value="">All</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option>
-    </Select>
-    <Input label="Search" placeholder="note, customer…" value={f.text} onChange={set('text')} />
-  </div>
-</Card>
+      <Card className="p-4 sm:p-5 mb-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="From" type="date" value={f.from} max={f.to || undefined} onChange={set('from')} />
+          <Input label="To" type="date" value={f.to} min={f.from || undefined} onChange={set('to')} />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+          <Select label="Team member" value={f.user} onChange={set('user')}>
+            <option value="">Everyone</option>
+            {staff.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
+          </Select>
+          <Select label="Paid by" value={f.mode} onChange={set('mode')}>
+            <option value="">All</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option>
+          </Select>
+          <Input label="Search" placeholder="note, customer…" value={f.text} onChange={set('text')} />
+        </div>
+      </Card>
 
       <div className="flex items-center justify-between mb-3 px-1">
         <p className="text-[14px] text-ink-secondary dark:text-zinc-400"><b className="text-ink dark:text-zinc-100 text-[18px]">{inr(total)}</b> across {rows.length} charges</p>

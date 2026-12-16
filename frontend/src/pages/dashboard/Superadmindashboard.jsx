@@ -47,16 +47,17 @@ export default function SuperAdminDashboard() {
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <StatCard label="Centers Onboarded" value={stats?.totalCompanies ?? 0} icon={Building2} />
+            <StatCard label="Centers Onboarded" value={stats?.totalCompanies ?? 0} icon={Building2} onClick={() => navigate('/company-master')} />
             <StatCard
               label="Active Centers"
               value={stats?.activeCompanies ?? 0}
               icon={ShieldCheck}
               accent
               sub={stats?.inactiveCompanies ? `${stats.inactiveCompanies} inactive` : 'All active'}
+              onClick={() => navigate('/company-master')}
             />
-            <StatCard label="Staff Logins" value={stats?.totalUsers ?? 0} icon={UsersRound} />
-            <StatCard label="Collected Today" value={`₹${(stats?.collectedToday ?? 0).toLocaleString("en-IN")}`} sub={`${stats?.entriesToday ?? 0} charges`} icon={Users} accent />
+            <StatCard label="Staff Logins" value={stats?.totalUsers ?? 0} icon={UsersRound} onClick={() => navigate('/superadmin/users')} />
+            <StatCard label="Collected Today" value={`₹${(stats?.collectedToday ?? 0).toLocaleString('en-IN')}`} sub={`${stats?.entriesToday ?? 0} charges`} icon={Users} accent onClick={() => navigate('/company-master')} />
           </div>
 
           {(stats?.expiredSubscriptions > 0 || stats?.expiringSoonSubscriptions > 0) && (
@@ -84,9 +85,9 @@ export default function SuperAdminDashboard() {
             <Card className="p-6 lg:col-span-1">
               <p className="text-[14px] font-semibold text-ink mb-4">Staff by Role</p>
               <div className="space-y-3">
-                {['owner', 'manager', 'trainer'].map((role) => (
+                {['owner', 'staff'].map((role) => (
                   <div key={role} className="flex items-center justify-between">
-                    <span className="text-[13px] text-ink-secondary capitalize">{role}s</span>
+                    <span className="text-[13px] text-ink-secondary capitalize">{role === 'owner' ? 'admins' : 'staff'}</span>
                     <span className="text-[14px] font-semibold text-ink">
                       {stats?.usersByRole?.[role] ?? 0}
                     </span>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Wallet, Trash2 } from 'lucide-react';
@@ -20,15 +21,16 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()
 
 export default function Expenses() {
   const { effectiveCompany } = useAuth();
+  const [sp] = useSearchParams(); // dashboard "Expenses today" links here with ?from&to
   const [f, setF] = useState({ category: 'Other', amount: '', note: '', mode: 'cash' });
-  const [range, setRange] = useState({ from: todayStr(), to: todayStr() });
+  const [range, setRange] = useState({ from: sp.get('from') || todayStr(), to: sp.get('to') || todayStr() });
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [saving, setSaving] = useState(false);
   const [clientId, setClientId] = useState(newId());
 
   const [deleting, setDeleting] = useState(null);
-const [delBusy, setDelBusy] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
 
   const load = () => getExpensesApi(range).then((r) => { setRows(r.data); setTotal(r.total); }).catch(() => toast.error('Could not load expenses'));
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [range, effectiveCompany?.id]);
@@ -125,15 +127,15 @@ const [delBusy, setDelBusy] = useState(false);
         </Card>
       </div>
       <ConfirmModal
-  open={!!deleting}
-  onClose={() => setDeleting(null)}
-  onConfirm={confirmRemove}
-  loading={delBusy}
-  title="Delete expense?"
-  confirmLabel="Delete"
-  reasonLabel="Reason (optional)"
-  message={deleting ? `${inr(deleting.amount)} · ${deleting.category} will be moved to the Recycle Bin.` : ''}
-/>
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        onConfirm={confirmRemove}
+        loading={delBusy}
+        title="Delete expense?"
+        confirmLabel="Delete"
+        reasonLabel="Reason (optional)"
+        message={deleting ? `${inr(deleting.amount)} · ${deleting.category} will be moved to the Recycle Bin.` : ''}
+      />
     </DashboardLayout>
   );
 }

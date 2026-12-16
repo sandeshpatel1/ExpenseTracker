@@ -7,6 +7,29 @@ const { isExpired, settleExpiredSubscriptions } = require('../utils/subscription
 const PHONE_REGEX = /^[+]?[0-9]{10,15}$/;
 const URL_REGEX = /^https?:\/\/.+/i;
 
+const publicUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  username: user.username,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  avatarUrl: user.avatarUrl,
+  isActive: user.isActive,
+  createdAt: user.createdAt,
+  lastLoginAt: user.lastLoginAt,
+  company: user.company
+    ? {
+        id: user.company._id,
+        name: user.company.name,
+        code: user.company.code,
+        branding: user.company.branding, // dynamic logo/colors picked up immediately on login
+        subscription: user.company.subscription,
+        settings: user.company.settings,
+      }
+    : null,
+});
+
 /**
  * @desc  Login - single shared login page. Company is auto-detected from
  *        the user's own account (user.company), never chosen at login time.
@@ -61,32 +84,7 @@ const login = asyncHandler(async (req, res) => {
   user.lastLoginAt = new Date();
   await user.save({ validateBeforeSave: false });
 
-  res.json({
-    success: true,
-    token: generateToken(user._id),
-    user: {
-      id: user._id,
-      name: user.name,
-      username: user.username,
-      email: user.email,
-      phone: user.phone,
-      role: user.role,
-      avatarUrl: user.avatarUrl,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-      lastLoginAt: user.lastLoginAt,
-      company: user.company
-        ? {
-            id: user.company._id,
-            name: user.company.name,
-            code: user.company.code,
-            branding: user.company.branding, // dynamic logo/colors picked up immediately on login
-            subscription: user.company.subscription,
-            settings: user.company.settings,
-          }
-        : null,
-    },
-  });
+  res.json({ success: true, token: generateToken(user._id), user: publicUser(user) });
 });
 
 /**
@@ -104,9 +102,8 @@ const getMe = asyncHandler(async (req, res) => {
 
 /**
  * @desc  Update the LOGGED-IN user's own basic profile (name, phone, avatar).
- *        Name and phone are mandatory and validated; avatarUrl, if provided,
- *        must look like a real URL. Optionally change password in the same
- *        call by also sending currentPassword + newPassword.
+ *        Admins/superadmin may also change their password here. STAFF may not:
+ *        their password is reset by their admin (Team -> Password).
  * @route PUT /api/auth/me
  * @access Private
  */
@@ -148,16 +145,19 @@ const updateMe = asyncHandler(async (req, res) => {
       res.status(400);
       throw new Error('Avatar must be a valid http(s) link or an uploaded image');
     }
-    // Base64 data URLs can get large — cap around ~2MB of encoded data so a
-    // single avatar can't bloat the User document unreasonably.
+    // Base64 data URLs can get large - cap around ~2MB of encoded data.
     if (isDataImage && trimmed.length > 2_000_000) {
       res.status(400);
-      throw new Error('Uploaded image is too large — please choose a smaller photo');
+      throw new Error('Uploaded image is too large - please choose a smaller photo');
     }
     user.avatarUrl = trimmed;
   }
 
   if (newPassword) {
+    if (user.role === 'staff') {
+      res.status(403);
+      throw new Error('Staff cannot change their own password. Ask your admin to reset it.');
+    }
     if (!currentPassword) {
       res.status(400);
       throw new Error('Enter your current password to set a new one');
@@ -181,31 +181,7 @@ const updateMe = asyncHandler(async (req, res) => {
     'name code branding isActive settings subscription'
   );
 
-  res.json({
-    success: true,
-    user: {
-      id: populated._id,
-      name: populated.name,
-      username: populated.username,
-      email: populated.email,
-      phone: populated.phone,
-      role: populated.role,
-      avatarUrl: populated.avatarUrl,
-      isActive: populated.isActive,
-      createdAt: populated.createdAt,
-      lastLoginAt: populated.lastLoginAt,
-      company: populated.company
-        ? {
-            id: populated.company._id,
-            name: populated.company.name,
-            code: populated.company.code,
-            branding: populated.company.branding,
-            subscription: populated.company.subscription,
-            settings: populated.company.settings,
-          }
-        : null,
-    },
-  });
+  res.json({ success: true, user: publicUser(populated) });
 });
 
 module.exports = { login, getMe, updateMe };

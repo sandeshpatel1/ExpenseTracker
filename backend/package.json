@@ -1,7 +1,7 @@
 {
-  "name": "cybertrack-backend",
+  "name": "spendo-backend",
   "version": "1.0.0",
-  "description": "Multi-tenant expense/charge tracker API",
+  "description": "Spendo - multi-tenant expense/charge tracker API",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {

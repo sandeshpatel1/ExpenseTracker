@@ -3,12 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
-import { Wallet, Moon, Sun } from 'lucide-react';
+import { Moon, Sun, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
-import Footer from '../../components/common/Footer';
+import SpendoLogo from '../../components/common/SpendoLogo';
+import { APP_NAME, APP_TAGLINE } from '../../config/brand';
 
 // One place that decides where each role lands after sign-in.
 const landingPathForRole = (role) =>
@@ -20,6 +21,7 @@ export default function Login() {
   const navigate = useNavigate();
   const { register, handleSubmit, formState: { errors } } = useForm();
   const [loading, setLoading] = useState(false);
+  const [showPw, setShowPw] = useState(false);
 
   const onLogin = async (values) => {
     setLoading(true);
@@ -60,12 +62,12 @@ export default function Login() {
             initial={{ scale: 0.6, rotate: -12 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 260, damping: 14, delay: 0.15 }}
-            className="h-14 w-14 rounded-2xl bg-brand flex items-center justify-center mb-4 shadow-card"
+            className="mb-4 drop-shadow-lg"
           >
-            <Wallet className="text-white" size={26} />
+            <SpendoLogo size={64} />
           </motion.div>
-          <h1 className="text-[26px] font-semibold text-ink dark:text-zinc-50 display-text">CyberTrack</h1>
-          <p className="text-[14px] text-ink-secondary dark:text-zinc-400 mt-1">Every rupee, accounted for</p>
+          <h1 className="text-[28px] font-semibold text-ink dark:text-zinc-50 display-text">{APP_NAME}</h1>
+          <p className="text-[14px] text-ink-secondary dark:text-zinc-400 mt-1">{APP_TAGLINE}</p>
         </div>
 
         <form
@@ -83,19 +85,38 @@ export default function Login() {
           <p className="text-[12px] text-ink-tertiary dark:text-zinc-500 -mt-2">
             Sign in as <span className="font-medium">yourname@companycode</span>
           </p>
-          <Input
-            label="Password"
-            type="password"
-            placeholder="••••••••"
-            autoComplete="current-password"
-            error={errors.password?.message}
-            {...register('password', { required: 'Password is required' })}
-          />
+
+          <label className="block min-w-0">
+            <span className="block text-[13px] font-medium text-ink-secondary dark:text-zinc-400 mb-1.5">Password</span>
+            <div className="relative">
+              <input
+                type={showPw ? 'text' : 'password'}
+                placeholder="••••••••"
+                autoComplete="current-password"
+                className={`block w-full min-w-0 max-w-full pl-3.5 pr-12 py-2.5 rounded-xl border text-[14px] bg-white dark:bg-zinc-900 text-ink dark:text-zinc-100 outline-none transition-colors ${
+                  errors.password ? 'border-red-400 focus:border-red-500' : 'border-black/10 dark:border-white/10 focus:border-brand'
+                }`}
+                {...register('password', { required: 'Password is required' })}
+              />
+              <div className="absolute inset-y-0 right-1.5 flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setShowPw((s) => !s)}
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  title={showPw ? 'Hide password' : 'Show password'}
+                  className="press-feedback h-8 w-8 rounded-full flex items-center justify-center text-ink-tertiary dark:text-zinc-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                >
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            {errors.password && <span className="block text-[12px] text-red-500 mt-1">{errors.password.message}</span>}
+          </label>
+
           <Button type="submit" className="w-full" loading={loading}>
             Sign In
           </Button>
         </form>
-    
       </motion.div>
     </div>
   );

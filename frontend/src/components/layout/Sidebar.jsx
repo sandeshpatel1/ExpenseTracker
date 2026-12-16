@@ -1,8 +1,10 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, PlusCircle, ListChecks, UsersRound, Settings as SettingsIcon, Building2, ShieldAlert, LogOut, UserCircle, Wallet, Trash2, LifeBuoy, X } from 'lucide-react';
 import CompanyLogo from '../common/CompanyLogo';
+import SpendoLogo from '../common/SpendoLogo';
 import { useAuth } from '../../context/AuthContext';
 import { roleLabel } from '../../utils/format';
+import { APP_NAME } from '../../config/brand';
 
 const linkClass = ({ isActive }) =>
   `flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] font-medium transition-all duration-200 press-feedback ${
@@ -26,9 +28,9 @@ export default function Sidebar({ open = false, onClose }) {
       }`}
     >
       <div className="flex items-center gap-3 px-5 py-5">
-        <CompanyLogo company={showTenantNav ? effectiveCompany : null} />
+        {showTenantNav ? <CompanyLogo company={effectiveCompany} /> : <SpendoLogo size={36} className="shrink-0" />}
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 truncate">{showTenantNav ? effectiveCompany?.name : 'Platform Admin'}</p>
+          <p className="text-[14px] font-semibold text-ink dark:text-zinc-100 truncate">{showTenantNav ? effectiveCompany?.name : `${APP_NAME} Admin`}</p>
           <p className="text-[12px] text-ink-tertiary dark:text-zinc-500 capitalize">{isManaging ? 'superadmin · managing' : roleLabel(user?.role)}</p>
         </div>
         <button
@@ -68,7 +70,7 @@ export default function Sidebar({ open = false, onClose }) {
       <div className="px-6 pb-3 pt-2">
         <p className="text-[11px] leading-relaxed text-ink-tertiary dark:text-zinc-600">
           {isManaging
-            ? 'You have full admin-level access to this center while managing it. Writes are audit-logged.'
+            ? 'You have full admin-level access to this center while managing it. Your actions are saved under the center admin, and audit-logged for you.'
             : isSuperadmin
               ? 'Pick "Manage" on any center in Company Master to open it directly.'
               : 'Need branding, plan or account changes? Ask your platform admin.'}
